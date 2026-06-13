@@ -1,0 +1,106 @@
+/* 全局重置 */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: #f0e6d0;
+  font-family: "Microsoft YaHei", sans-serif;
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 20px;
+}
+
+/* 主容器 */
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+h1 {
+  font-size: 2rem;
+  color: #4a2c0a;
+  letter-spacing: 4px;
+}
+
+/* 状态提示 */
+.status {
+  font-size: 1.2rem;
+  font-weight: bold;
+  color: #4a2c0a;
+  background: #fff8ee;
+  padding: 8px 24px;
+  border-radius: 20px;
+  border: 2px solid #c8a96e;
+  min-width: 200px;
+  text-align: center;
+}
+
+/* 棋盘画布 */
+#board {
+  border: 3px solid #8b5e2a;
+  border-radius: 4px;
+  cursor: pointer;
+  box-shadow: 4px 4px 16px rgba(0, 0, 0, 0.3);
+  /* 棋盘背景色（线条由 JS 绘制） */
+  background: #dcb06a;
+}
+
+#board:hover {
+  box-shadow: 4px 4px 24px rgba(0, 0, 0, 0.45);
+}
+
+/* 操作按钮 */
+.controls {
+  display: flex;
+  gap: 16px;
+}
+
+.controls button {
+  padding: 10px 28px;
+  font-size: 1rem;
+  font-family: inherit;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+}
+
+#restartBtn {
+  background: #c0392b;
+  color: #fff;
+}
+
+#restartBtn:hover {
+  background: #e74c3c;
+}
+
+#undoBtn {
+  background: #2980b9;
+  color: #fff;
+}
+
+#undoBtn:hover {
+  background: #3498db;
+}
+
+.controls button:active {
+  transform: scale(0.96);
+}
+
+/* 对战记录 */
+.score {
+  display: flex;
+  gap: 32px;
+  font-size: 1rem;
+  color: #4a2c0a;
+}
+
+.score b {
+  font-size: 1.2rem;
+}
