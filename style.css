@@ -49,6 +49,9 @@ h1 {
   box-shadow: 4px 4px 16px rgba(0, 0, 0, 0.3);
   /* 棋盘背景色（线条由 JS 绘制） */
   background: #dcb06a;
+  /* Bug4修复：响应式约束，防止小屏幕溢出 */
+  max-width: 100%;
+  height: auto;
 }
 
 #board:hover {
