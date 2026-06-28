@@ -30,6 +30,12 @@ const whiteWinsEl = document.getElementById('whiteWins');
 document.getElementById('restartBtn').addEventListener('click', initGame);
 document.getElementById('undoBtn').addEventListener('click', undo);
 canvas.addEventListener('click', onBoardClick);
+// Bug3修复：支持移动端触屏落子
+canvas.addEventListener('touchend', (e) => {
+  e.preventDefault();
+  const touch = e.changedTouches[0];
+  onBoardClick(touch);
+}, { passive: false });
 
 // ── 初始化游戏 ────────────────────────────────────────────
 function initGame() {
@@ -188,11 +194,13 @@ function placeStone(row, col) {
 
 // ── 悔棋 ─────────────────────────────────────────────────
 function undo() {
-  if (gameOver || history.length === 0) return;
+  // Bug1修复：允许游戏结束后悔棋，撤回最后一步并恢复游戏
+  if (history.length === 0) return;
 
   const last = history.pop();
   board[last.row][last.col] = 0;
   currentPlayer = last.player; // 回到上一位玩家
+  gameOver = false;
   updateStatus(currentPlayer === BLACK ? '黑棋落子' : '白棋落子');
   drawBoard();
 }
@@ -212,7 +220,9 @@ function checkWin(row, col, player) {
   ];
 
   for (const [dr, dc] of directions) {
-    if (countDir(row, col, dr, dc, player) >= 5) return true;
+    // Bug2修复：恰好5子才算获胜，长连（>=6子）不计
+    const count = countDir(row, col, dr, dc, player);
+    if (count === 5) return true;
   }
   return false;
 }
@@ -263,7 +273,7 @@ function highlightWin(row, col, player) {
         ctx.arc(toPixel(c), toPixel(r), STONE_R * 0.6, 0, Math.PI * 2);
         ctx.stroke();
       }
-      break;
+      // Bug5修复：移除 break，继续检查其他方向，确保所有获胜连线都被高亮
     }
   }
 }
