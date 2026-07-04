@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Shop Demo{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="brand">Shop Demo</a>
+    <div class="nav-links">
+      <a href="/">首页</a>
+      <a href="/cart">购物车</a>
+      <span id="nav-auth">
+        <a href="/login">登录</a>
+        <a href="/register">注册</a>
+      </span>
+      <span id="nav-user" style="display:none">
+        <a href="/orders">我的订单</a>
+        <a href="#" onclick="logout()">退出</a>
+      </span>
+    </div>
+  </nav>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+  <script>
+    const token = localStorage.getItem("token");
+    if (token) {
+      document.getElementById("nav-auth").style.display = "none";
+      document.getElementById("nav-user").style.display = "inline";
+    }
+    function logout() {
+      localStorage.removeItem("token");
+      location.href = "/";
+    }
+    async function apiFetch(url, options = {}) {
+      const tok = localStorage.getItem("token");
+      if (tok) options.headers = { ...options.headers, Authorization: "Bearer " + tok };
+      options.headers = { "Content-Type": "application/json", ...options.headers };
+      const res = await fetch(url, options);
+      if (res.status === 401) { logout(); return null; }
+      return res;
+    }
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

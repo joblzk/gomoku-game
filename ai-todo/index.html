@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Todo — 智能任务助手</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+*{margin:0;padding:0;box-sizing:border-box}
+
+:root {
+  --bg: #0c0e13;
+  --surface: #13161e;
+  --surface2: #1a1d27;
+  --border: rgba(255,255,255,.07);
+  --border-ai: rgba(99,179,237,.25);
+  --ai: #63b3ed;
+  --ai2: #9f7aea;
+  --green: #68d391;
+  --red: #fc8181;
+  --yellow: #f6e05e;
+  --fg: #e2e8f0;
+  --fg2: #718096;
+  --fg3: #4a5568;
+  --r: 14px;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'Inter', sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px 16px 80px;
+}
+
+/* ── AI bg pulse ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 40% at 15% 10%, rgba(99,179,237,.06) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 50% at 85% 85%, rgba(159,122,234,.05) 0%, transparent 60%);
+}
+
+.app { width: 100%; max-width: 680px; position: relative; z-index: 1; }
+
+/* ── Header ── */
+.top { margin-bottom: 28px; }
+.ai-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(99,179,237,.1); border: 1px solid rgba(99,179,237,.2);
+  border-radius: 20px; padding: 4px 12px; font-size: 11px;
+  color: var(--ai); letter-spacing: .5px; margin-bottom: 14px;
+}
+.ai-badge .dot {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--ai);
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.7)} }
+
+h1 { font-size: 26px; font-weight: 600; letter-spacing: -.5px; }
+h1 span { background: linear-gradient(90deg, var(--ai), var(--ai2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.subtitle { margin-top: 6px; font-size: 13px; color: var(--fg2); }
+
+/* ── AI chat input ── */
+.chat-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border-ai);
+  border-radius: var(--r);
+  padding: 16px;
+  margin-bottom: 20px;
+  position: relative;
+  transition: border-color .3s;
+}
+.chat-wrap:focus-within { border-color: rgba(99,179,237,.5); box-shadow: 0 0 0 3px rgba(99,179,237,.08); }
+.chat-hint { font-size: 11px; color: var(--fg3); letter-spacing: .3px; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+.chat-hint svg { opacity: .5; }
+.chat-row { display: flex; gap: 10px; align-items: flex-end; }
+.chat-input {
+  flex: 1; background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 11px 14px; color: var(--fg);
+  font-family: 'Inter', sans-serif; font-size: 14px; outline: none;
+  resize: none; min-height: 44px; max-height: 120px;
+  transition: border-color .2s; line-height: 1.5;
+}
+.chat-input::placeholder { color: var(--fg3); }
+.chat-input:focus { border-color: rgba(99,179,237,.4); }
+.send-btn {
+  width: 44px; height: 44px; border-radius: 10px; border: none; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--ai), var(--ai2));
+  color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: all .2s; font-size: 16px;
+}
+.send-btn:hover { transform: scale(1.05); box-shadow: 0 4px 16px rgba(99,179,237,.35); }
+.send-btn:active { transform: scale(.97); }
+
+/* ── AI thinking ── */
+.ai-thinking {
+  display: none; align-items: center; gap: 8px;
+  margin-top: 12px; font-size: 12px; color: var(--ai); opacity: .8;
+}
+.ai-thinking.show { display: flex; }
+.think-dots span {
+  display: inline-block; width: 4px; height: 4px; border-radius: 50%;
+  background: var(--ai); margin: 0 1px;
+  animation: blink 1.2s ease-in-out infinite;
+}
+.think-dots span:nth-child(2){animation-delay:.2s}
+.think-dots span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.2;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
+
+/* ── AI analysis card ── */
+.ai-card {
+  background: linear-gradient(135deg, rgba(99,179,237,.06), rgba(159,122,234,.06));
+  border: 1px solid rgba(99,179,237,.18);
+  border-radius: var(--r); padding: 14px 16px; margin-bottom: 20px;
+  display: none; animation: fadeSlide .3s ease;
+}
+.ai-card.show { display: block; }
+@keyframes fadeSlide { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
+.ai-card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12px; color: var(--ai); font-weight: 500; }
+.ai-analysis { font-size: 13px; color: var(--fg2); line-height: 1.6; margin-bottom: 10px; }
+.ai-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.ai-tag {
+  font-size: 11px; padding: 3px 10px; border-radius: 20px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface2); color: var(--fg2);
+  transition: all .2s;
+}
+.ai-tag:hover { border-color: var(--ai); color: var(--ai); background: rgba(99,179,237,.08); }
+.ai-tag.pri-high { border-color: rgba(252,129,129,.3); color: var(--red); background: rgba(252,129,129,.07); }
+.ai-tag.pri-med  { border-color: rgba(246,224,94,.3);  color: var(--yellow); background: rgba(246,224,94,.07); }
+.ai-tag.pri-low  { border-color: rgba(104,211,145,.3); color: var(--green); background: rgba(104,211,145,.07); }
+/* ── Stats bar ── */
+.stats-bar {
+  display: flex; gap: 8px; margin-bottom: 20px;
+}
+.scard {
+  flex: 1; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 12px 14px; text-align: center;
+}
+.scard-n { font-size: 22px; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+.scard-l { font-size: 10px; color: var(--fg3); letter-spacing: .5px; text-transform: uppercase; margin-top: 2px; }
+.progress-ring-wrap { position: relative; display: flex; justify-content: center; align-items: center; }
+.progress-ring { transform: rotate(-90deg); }
+.progress-ring-bg { fill: none; stroke: var(--surface2); stroke-width: 3; }
+.progress-ring-fill { fill: none; stroke: url(#pg); stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset .6s cubic-bezier(.4,0,.2,1); }
+.pct-text { position: absolute; font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500; color: var(--ai); }
+
+/* ── Filters ── */
+.filters { display: flex; gap: 6px; margin-bottom: 16px; }
+.filter-btn {
+  padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border);
+  background: transparent; color: var(--fg2); font-size: 12px; font-weight: 500;
+  cursor: pointer; transition: all .2s; font-family: 'Inter', sans-serif;
+}
+.filter-btn.on { background: rgba(99,179,237,.12); border-color: rgba(99,179,237,.3); color: var(--ai); }
+.filter-btn:hover:not(.on) { border-color: rgba(255,255,255,.15); color: var(--fg); }
+.filters-right { margin-left: auto; display: flex; gap: 6px; }
+
+/* ── Todo list ── */
+.todo-list { display: flex; flex-direction: column; gap: 6px; }
+
+.todo-item {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 14px 16px;
+  display: flex; align-items: flex-start; gap: 12px;
+  animation: itemIn .25s ease; transition: border-color .2s, background .2s;
+  position: relative; overflow: hidden;
+}
+.todo-item::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+  background: var(--item-color, transparent); opacity: .7;
+}
+.todo-item:hover { border-color: rgba(255,255,255,.12); background: var(--surface2); }
+.todo-item.completed { opacity: .5; }
+.todo-item.completed .todo-text { text-decoration: line-through; color: var(--fg3); }
+.todo-item.removing { animation: itemOut .22s ease forwards; }
+
+@keyframes itemIn  { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:translateY(0)} }
+@keyframes itemOut { from{opacity:1;max-height:80px} to{opacity:0;max-height:0;padding:0;margin:0} }
+
+/* checkbox */
+.cb {
+  width: 20px; height: 20px; border-radius: 6px; flex-shrink: 0; margin-top: 1px;
+  border: 1.5px solid var(--fg3); background: transparent; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; transition: all .2s;
+}
+.cb:hover { border-color: var(--ai); background: rgba(99,179,237,.1); }
+.cb.on { background: var(--green); border-color: var(--green); }
+.cb.on::after { content: ''; display: block; width: 5px; height: 9px; border: 2px solid #000; border-top: none; border-left: none; transform: rotate(45deg) translateY(-1px); }
+
+/* content */
+.todo-body { flex: 1; min-width: 0; }
+.todo-text { font-size: 14px; line-height: 1.5; color: var(--fg); word-break: break-word; }
+.todo-meta { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.meta-chip {
+  font-size: 10px; padding: 2px 8px; border-radius: 20px;
+  border: 1px solid var(--border); color: var(--fg3);
+}
+.meta-chip.high { border-color: rgba(252,129,129,.3); color: var(--red); background: rgba(252,129,129,.06); }
+.meta-chip.medium { border-color: rgba(246,224,94,.3); color: var(--yellow); background: rgba(246,224,94,.06); }
+.meta-chip.low { border-color: rgba(104,211,145,.3); color: var(--green); background: rgba(104,211,145,.06); }
+.meta-chip.cat { border-color: rgba(159,122,234,.3); color: var(--ai2); background: rgba(159,122,234,.06); }
+.ai-note { font-size: 11px; color: var(--fg3); margin-top: 4px; font-style: italic; display: flex; align-items: center; gap: 4px; }
+.ai-note svg { opacity: .5; }
+
+/* actions */
+.todo-actions { display: flex; gap: 4px; opacity: 0; transition: opacity .15s; margin-top: 1px; }
+.todo-item:hover .todo-actions { opacity: 1; }
+.icon-btn {
+  width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border);
+  background: transparent; color: var(--fg3); cursor: pointer; font-size: 13px;
+  display: flex; align-items: center; justify-content: center; transition: all .15s;
+  font-family: 'Inter', sans-serif;
+}
+.icon-btn:hover.del { background: rgba(252,129,129,.1); border-color: rgba(252,129,129,.3); color: var(--red); }
+.icon-btn:hover { background: rgba(99,179,237,.1); border-color: rgba(99,179,237,.3); color: var(--ai); }
+
+/* ── Empty ── */
+.empty { text-align: center; padding: 56px 20px; color: var(--fg3); }
+.empty-icon { font-size: 36px; margin-bottom: 12px; opacity: .4; }
+.empty-msg { font-size: 13px; }
+/* ── Edit inline ── */
+.edit-in {
+  width: 100%; background: var(--surface2); border: 1px solid rgba(99,179,237,.4);
+  border-radius: 7px; padding: 5px 10px; color: var(--fg);
+  font-family: 'Inter', sans-serif; font-size: 14px; outline: none;
+}
+
+/* ── Bottom bar ── */
+.bottom { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; font-size: 12px; color: var(--fg3); }
+.text-btn { background: none; border: none; color: var(--fg3); font-size: 12px; cursor: pointer; font-family: 'Inter', sans-serif; padding: 4px 0; transition: color .2s; }
+.text-btn:hover { color: var(--red); }
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:2px}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="top">
+    <div class="ai-badge"><span class="dot"></span>AI ASSISTANT ONLINE</div>
+    <h1>Your <span>AI Todo</span></h1>
+    <div class="subtitle">描述你的任务，AI 自动分析优先级与拆解建议</div>
+  </div>
+
+  <!-- Input -->
+  <div class="chat-wrap">
+    <div class="chat-hint">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+      直接描述任务，AI 会理解你的意图并给出建议
+    </div>
+    <div class="chat-row">
+      <textarea class="chat-input" id="chatInput" placeholder="例如：明天下午前完成季度报告，非常紧急…" rows="1"></textarea>
+      <button class="send-btn" id="sendBtn" title="发送 (Enter)">&#9654;</button>
+    </div>
+    <div class="ai-thinking" id="thinking">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 0 1 9.95 9H22a10 10 0 1 1-10-10z"/></svg>
+      AI 正在分析
+      <span class="think-dots"><span></span><span></span><span></span></span>
+    </div>
+  </div>
+
+  <!-- AI suggestion card -->
+  <div class="ai-card" id="aiCard">
+    <div class="ai-card-head">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      AI 分析结果
+    </div>
+    <div class="ai-analysis" id="aiAnalysis"></div>
+    <div class="ai-tags" id="aiTags"></div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-bar">
+    <div class="scard">
+      <div class="scard-n" id="totalN" style="color:var(--fg)">0</div>
+      <div class="scard-l">全部</div>
+    </div>
+    <div class="scard">
+      <div class="scard-n" id="activeN" style="color:var(--ai)">0</div>
+      <div class="scard-l">进行中</div>
+    </div>
+    <div class="scard">
+      <div class="scard-n" id="doneN" style="color:var(--green)">0</div>
+      <div class="scard-l">已完成</div>
+    </div>
+    <div class="scard progress-ring-wrap">
+      <svg class="progress-ring" width="52" height="52">
+        <defs><linearGradient id="pg" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#63b3ed"/><stop offset="100%" stop-color="#9f7aea"/></linearGradient></defs>
+        <circle class="progress-ring-bg" cx="26" cy="26" r="20"/>
+        <circle class="progress-ring-fill" id="ringFill" cx="26" cy="26" r="20" stroke-dasharray="125.6" stroke-dashoffset="125.6"/>
+      </svg>
+      <span class="pct-text" id="pctText">0%</span>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="filters">
+    <button class="filter-btn on" data-f="all">全部</button>
+    <button class="filter-btn" data-f="active">进行中</button>
+    <button class="filter-btn" data-f="done">已完成</button>
+    <div class="filters-right">
+      <button class="filter-btn" data-f="high" style="color:var(--red)">🔴 紧急</button>
+    </div>
+  </div>
+
+  <!-- List -->
+  <div class="todo-list" id="todoList"></div>
+
+  <!-- Bottom -->
+  <div class="bottom">
+    <span id="remText">0 项待完成</span>
+    <button class="text-btn" id="clrBtn">清除已完成</button>
+  </div>
+
+</div>
+<script>
+// ── State ──────────────────────────────────────────────────────
+let todos = JSON.parse(localStorage.getItem('ai-todos') || '[]');
+let filter = 'all';
+let pending = null; // AI-analyzed task waiting to be confirmed
+
+const save = () => localStorage.setItem('ai-todos', JSON.stringify(todos));
+const esc  = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+// ── AI Engine (local heuristic) ─────────────────────────────────
+const AI = {
+  // Keywords for priority detection
+  urgentKw:  /紧急|立即|马上|asap|urgent|deadline|今天|今晚|现在|critical|重要|必须|尽快/i,
+  highKw:    /明天|本周|重要|important|尽早|需要|任务|报告|会议|提交|发布|上线/i,
+  lowKw:     /以后|有空|闲了|someday|maybe|可以|或许|考虑|研究一下/i,
+
+  // Category detection
+  catMap: {
+    '工作': /报告|会议|项目|任务|提交|发布|开发|代码|上线|客户|邮件|文档|方案|review/i,
+    '学习': /学习|阅读|看书|课程|研究|了解|掌握|练习|study|learn/i,
+    '生活': /买|购物|家|运动|健康|医院|吃|睡|休息|锻炼|生活/i,
+    '个人': /自己|个人|目标|计划|想法|思考|反思/i,
+  },
+
+  analyze(text) {
+    // Priority
+    let priority = 'medium';
+    if (this.urgentKw.test(text)) priority = 'high';
+    else if (this.lowKw.test(text)) priority = 'low';
+    else if (this.highKw.test(text)) priority = 'high';
+
+    // Category
+    let cat = '';
+    for (const [name, re] of Object.entries(this.catMap)) {
+      if (re.test(text)) { cat = name; break; }
+    }
+
+    // Deadline hint
+    const deadlineMatch = text.match(/(今天|明天|后天|本周|下周|月底|\d+[号日]|\d+月)/);
+    const deadline = deadlineMatch ? deadlineMatch[0] : null;
+
+    // Subtask suggestions
+    const subtasks = this._suggestSubtasks(text);
+
+    // Generate insight
+    const insight = this._genInsight(text, priority, deadline, subtasks);
+
+    return { priority, cat, deadline, subtasks, insight };
+  },
+
+  _suggestSubtasks(text) {
+    const tips = [];
+    if (/报告|文档|方案/.test(text)) tips.push('收集素材与数据', '起草初稿', '审阅修改', '最终提交');
+    else if (/开发|代码|功能/.test(text)) tips.push('需求分析', '编写代码', '测试验证', '部署上线');
+    else if (/会议|汇报/.test(text)) tips.push('准备材料', '预演排练', '参加会议', '跟进行动项');
+    else if (/学习|课程/.test(text)) tips.push('制定计划', '完成学习', '做笔记总结', '实践练习');
+    return tips.slice(0, 3);
+  },
+
+  _genInsight(text, priority, deadline, subtasks) {
+    const priLabel = { high:'高优先级', medium:'中等优先级', low:'低优先级' };
+    const priTip   = { high:'建议今日内处理', medium:'可安排在近期完成', low:'可在空闲时处理' };
+    let msg = `检测到这是一项 **${priLabel[priority]}** 任务，${priTip[priority]}。`;
+    if (deadline) msg += ` 识别到截止时间：**${deadline}**。`;
+    if (subtasks.length) msg += ` 可拆解为 ${subtasks.length} 个子步骤。`;
+    return msg;
+  }
+};
+// ── Render ──────────────────────────────────────────────────────
+function render() {
+  const list = document.getElementById('todoList');
+  let vis = todos.filter(t => {
+    if (filter === 'active') return !t.done;
+    if (filter === 'done')   return t.done;
+    if (filter === 'high')   return t.priority === 'high' && !t.done;
+    return true;
+  });
+
+  if (!vis.length) {
+    const msgs = { all:'暂无任务，在上方描述你的任务', active:'没有进行中的任务', done:'还没有完成的任务', high:'没有紧急任务 🎉' };
+    list.innerHTML = `<div class="empty"><div class="empty-icon">✦</div><div class="empty-msg">${msgs[filter]}</div></div>`;
+  } else {
+    list.innerHTML = vis.map(itemHTML).join('');
+  }
+  updateStats();
+  bindList();
+}
+
+const priColor = { high:'var(--red)', medium:'var(--yellow)', low:'var(--green)' };
+
+function itemHTML(t) {
+  const ts = new Date(t.created).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' });
+  return `
+  <div class="todo-item${t.done?' completed':''}" data-id="${t.id}" style="--item-color:${priColor[t.priority]}">
+    <div class="cb${t.done?' on':''}" data-a="toggle" data-id="${t.id}"></div>
+    <div class="todo-body">
+      <div class="todo-text">${esc(t.text)}</div>
+      <div class="todo-meta">
+        <span class="meta-chip ${t.priority}">${{high:'🔴 紧急',medium:'🟡 普通',low:'🟢 低优'}[t.priority]}</span>
+        ${t.cat ? `<span class="meta-chip cat"># ${esc(t.cat)}</span>` : ''}
+        <span class="meta-chip">${ts}</span>
+        ${t.deadline ? `<span class="meta-chip" style="color:var(--ai)">📅 ${esc(t.deadline)}</span>` : ''}
+      </div>
+      ${t.aiNote ? `<div class="ai-note"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>${esc(t.aiNote)}</div>` : ''}
+    </div>
+    <div class="todo-actions">
+      <button class="icon-btn" data-a="edit" data-id="${t.id}" title="编辑">✎</button>
+      <button class="icon-btn del" data-a="del" data-id="${t.id}" title="删除">✕</button>
+    </div>
+  </div>`;
+}
+
+function updateStats() {
+  const total  = todos.length;
+  const done   = todos.filter(t => t.done).length;
+  const active = total - done;
+  const pct    = total ? Math.round(done / total * 100) : 0;
+  const circ   = 2 * Math.PI * 20; // r=20
+
+  document.getElementById('totalN').textContent  = total;
+  document.getElementById('activeN').textContent = active;
+  document.getElementById('doneN').textContent   = done;
+  document.getElementById('pctText').textContent = pct + '%';
+  document.getElementById('ringFill').style.strokeDashoffset = circ * (1 - pct / 100);
+  document.getElementById('remText').textContent = `${active} 项待完成`;
+}
+
+function bindList() {
+  document.querySelectorAll('[data-a]').forEach(el => {
+    el.addEventListener('click', e => {
+      const { a, id } = e.currentTarget.dataset;
+      if (a === 'toggle') toggle(id);
+      if (a === 'del')    del(id);
+      if (a === 'edit')   edit(id);
+    });
+  });
+}
+// ── AI Flow ─────────────────────────────────────────────────────
+function handleSend() {
+  const inp  = document.getElementById('chatInput');
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = '';
+  autoResize(inp);
+
+  // Show thinking
+  document.getElementById('thinking').classList.add('show');
+  document.getElementById('aiCard').classList.remove('show');
+
+  // Simulate AI latency (300-700ms)
+  setTimeout(() => {
+    document.getElementById('thinking').classList.remove('show');
+    const result = AI.analyze(text);
+    pending = { text, ...result, id: Date.now().toString(), done: false, created: Date.now() };
+    showAICard(text, result);
+  }, 300 + Math.random() * 400);
+}
+
+function showAICard(text, r) {
+  // Render markdown-like bold
+  const html = r.insight.replace(/\*\*(.+?)\*\*/g, '<strong style="color:var(--fg)">$1</strong>');
+  document.getElementById('aiAnalysis').innerHTML = html;
+
+  const tagsEl = document.getElementById('aiTags');
+  const priCls = { high:'pri-high', medium:'pri-med', low:'pri-low' };
+  const priLbl = { high:'⚡ 高优先级', medium:'◎ 中优先级', low:'○ 低优先级' };
+
+  let tags = [
+    { cls: priCls[r.priority], label: priLbl[r.priority], action: 'confirm' },
+  ];
+  if (r.cat)      tags.push({ cls: '', label: `# ${r.cat}`, action: 'confirm' });
+  if (r.deadline) tags.push({ cls: '', label: `📅 ${r.deadline}`, action: 'confirm' });
+  tags.push({ cls: '', label: '✓ 直接添加', action: 'confirm', primary: true });
+  if (r.subtasks.length) {
+    r.subtasks.forEach(st => tags.push({ cls: '', label: `+ ${st}`, action: 'subtask', val: st }));
+  }
+
+  tagsEl.innerHTML = tags.map(t =>
+    `<span class="ai-tag ${t.cls}" data-action="${t.action}" data-val="${t.val||''}"
+      ${t.primary ? 'style="border-color:rgba(99,179,237,.4);color:var(--ai)"' : ''}>${t.label}</span>`
+  ).join('');
+
+  document.getElementById('aiCard').classList.add('show');
+
+  // Bind tag clicks
+  tagsEl.querySelectorAll('.ai-tag').forEach(el => {
+    el.addEventListener('click', () => {
+      if (el.dataset.action === 'confirm') confirmAdd();
+      if (el.dataset.action === 'subtask') addSubtask(el.dataset.val);
+    });
+  });
+}
+
+function confirmAdd() {
+  if (!pending) return;
+  const t = { ...pending };
+  t.aiNote = t.subtasks?.length ? `AI建议拆解为 ${t.subtasks.length} 个步骤` : '';
+  delete t.subtasks; delete t.insight;
+  todos.unshift(t);
+  pending = null;
+  save(); render();
+  document.getElementById('aiCard').classList.remove('show');
+}
+
+function addSubtask(text) {
+  if (!text) return;
+  const t = {
+    id: Date.now().toString(), text, done: false, created: Date.now(),
+    priority: pending?.priority || 'medium', cat: pending?.cat || '',
+    deadline: '', aiNote: `来自 AI 拆解建议`
+  };
+  todos.unshift(t);
+  save(); render();
+}
+
+// ── CRUD ─────────────────────────────────────────────────────────
+function toggle(id) {
+  const t = todos.find(t => t.id === id);
+  if (t) { t.done = !t.done; save(); render(); }
+}
+
+function del(id) {
+  const el = document.querySelector(`.todo-item[data-id="${id}"]`);
+  if (el) {
+    el.classList.add('removing');
+    setTimeout(() => { todos = todos.filter(t => t.id !== id); save(); render(); }, 220);
+  }
+}
+
+function edit(id) {
+  const t = todos.find(t => t.id === id);
+  if (!t) return;
+  const el  = document.querySelector(`.todo-item[data-id="${id}"] .todo-text`);
+  const inp = document.createElement('input');
+  inp.className = 'edit-in'; inp.value = t.text;
+  el.replaceWith(inp); inp.focus(); inp.select();
+  const commit = () => { if (inp.value.trim()) t.text = inp.value.trim(); save(); render(); };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') render(); });
+  inp.addEventListener('blur', commit);
+}
+
+// ── Wiring ───────────────────────────────────────────────────────
+const chatInput = document.getElementById('chatInput');
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+chatInput.addEventListener('input', () => autoResize(chatInput));
+chatInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+});
+document.getElementById('sendBtn').addEventListener('click', handleSend);
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
+    filter = btn.dataset.f;
+    render();
+  });
+});
+
+document.getElementById('clrBtn').addEventListener('click', () => {
+  todos = todos.filter(t => !t.done); save(); render();
+});
+
+render();
+</script>
+</body>
+</html>

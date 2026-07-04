@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}商品详情 - Shop Demo{% endblock %}
+{% block content %}
+<div id="product-detail" class="detail-page"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const productId = {{ product_id }};
+
+  async function loadDetail() {
+    const res = await fetch(`/api/products/${productId}`);
+    if (!res.ok) { document.getElementById("product-detail").innerHTML = "<p>商品不存在</p>"; return; }
+    const p = await res.json();
+    document.getElementById("product-detail").innerHTML = `
+      <div class="detail-image">
+        <img src="${p.image_url || ''}" alt="${p.name}">
+      </div>
+      <div class="detail-info">
+        <h1>${p.name}</h1>
+        <p class="category">分类：${p.category}</p>
+        <p class="price">¥${p.price}</p>
+        <p class="stock">库存：${p.stock} 件</p>
+        <p class="desc">${p.description}</p>
+        <div class="qty-row">
+          <label>数量：</label>
+          <input id="qty" type="number" value="1" min="1" max="${p.stock}" style="width:60px">
+        </div>
+        <button class="btn-primary" onclick="addToCart(${p.id})">加入购物车</button>
+      </div>
+    `;
+  }
+
+  async function addToCart(productId) {
+    if (!localStorage.getItem("token")) { location.href = "/login"; return; }
+    const qty = parseInt(document.getElementById("qty").value) || 1;
+    const res = await apiFetch("/api/cart/items", {
+      method: "POST",
+      body: JSON.stringify({ product_id: productId, quantity: qty }),
+    });
+    if (res && res.ok) alert("已加入购物车");
+  }
+
+  loadDetail();
+</script>
+{% endblock %}

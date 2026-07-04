@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}我的订单 - Shop Demo{% endblock %}
+{% block content %}
+<h1>我的订单</h1>
+<div id="order-list"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const STATUS_LABELS = {
+    pending: "待付款", paid: "已付款", shipped: "已发货",
+    delivered: "已完成", cancelled: "已取消",
+  };
+
+  async function loadOrders() {
+    if (!localStorage.getItem("token")) { location.href = "/login"; return; }
+    const res = await apiFetch("/api/orders");
+    if (!res || !res.ok) return;
+    const data = await res.json();
+    renderOrders(data.items);
+  }
+
+  function renderOrders(orders) {
+    const el = document.getElementById("order-list");
+    if (!orders.length) { el.innerHTML = "<p class='empty'>暂无订单</p>"; return; }
+    el.innerHTML = orders.map(o => `
+      <div class="order-card">
+        <div class="order-header">
+          <span>订单 #${o.id}</span>
+          <span class="status status-${o.status}">${STATUS_LABELS[o.status] || o.status}</span>
+          <span>合计：¥${o.total_amount}</span>
+        </div>
+        <table class="order-items">
+          <thead><tr><th>商品</th><th>单价</th><th>数量</th><th>小计</th></tr></thead>
+          <tbody>
+            ${o.items.map(i => `
+              <tr>
+                <td>${i.product.name}</td>
+                <td>¥${i.unit_price}</td>
+                <td>${i.quantity}</td>
+                <td>¥${(parseFloat(i.unit_price) * i.quantity).toFixed(2)}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+        ${o.status === "pending" ? `<button onclick="payOrder(${o.id})">模拟付款</button>` : ""}
+      </div>
+    `).join("");
+  }
+
+  async function payOrder(orderId) {
+    const res = await apiFetch(`/api/orders/${orderId}/status`, {
+      method: "PUT",
+      body: JSON.stringify({ status: "paid" }),
+    });
+    if (res && res.ok) loadOrders();
+    else { const d = await res.json(); alert(d.detail || "操作失败"); }
+  }
+
+  loadOrders();
+</script>
+{% endblock %}

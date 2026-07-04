@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>SNAKE — 贪吃蛇</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=JetBrains+Mono:wght@400;500&display=swap');
+
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+
+:root {
+  --bg:     #050508;
+  --cv:     #080a0f;
+  --c:      #63b3ed;
+  --c2:     #9f7aea;
+  --green:  #68d391;
+  --red:    #fc8181;
+  --gold:   #f6e05e;
+  --pink:   #ff2d78;
+  --fg:     #e2e8f0;
+  --fg2:    #718096;
+  --fg3:    #4a5568;
+  --r:      12px;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'Orbitron', monospace;
+  min-height: 100vh;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 16px;
+  overflow: hidden;
+}
+
+/* ambient glow */
+body::before {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(ellipse 70% 50% at 20% 20%, rgba(99,179,237,.07) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 60% at 80% 80%, rgba(159,122,234,.06) 0%, transparent 60%);
+}
+
+.game-wrap {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  width: 100%; max-width: 580px;
+}
+
+/* ── Header ── */
+.hdr {
+  width: 560px; max-width: 100%;
+  display: flex; align-items: center; gap: 8px;
+}
+.hdr-title {
+  font-size: 14px; font-weight: 900; letter-spacing: 4px;
+  background: linear-gradient(90deg, var(--c), var(--c2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.hdr-sep { flex: 1; height: 1px; background: linear-gradient(90deg, rgba(99,179,237,.3), transparent); }
+.hdr-stats { display: flex; gap: 16px; }
+.stat-item { text-align: right; }
+.stat-val {
+  font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 500;
+  color: var(--c); text-shadow: 0 0 12px rgba(99,179,237,.6);
+}
+.stat-lbl { font-size: 9px; color: var(--fg3); letter-spacing: 1px; text-transform: uppercase; margin-top: 1px; }
+
+/* ── Canvas wrapper ── */
+.cv-wrap {
+  position: relative;
+  border-radius: var(--r);
+  background: var(--cv);
+  border: 1px solid rgba(99,179,237,.2);
+  box-shadow: 0 0 0 1px rgba(99,179,237,.08), 0 0 40px rgba(99,179,237,.08), inset 0 0 60px rgba(0,0,0,.5);
+  overflow: hidden;
+}
+.cv-wrap::before {
+  content: '';
+  position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  border-radius: var(--r);
+  background: linear-gradient(135deg, rgba(99,179,237,.04) 0%, transparent 50%, rgba(159,122,234,.03) 100%);
+}
+canvas { display: block; border-radius: var(--r); }
+
+/* ── Overlay ── */
+.overlay {
+  position: absolute; inset: 0; border-radius: var(--r);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 10; gap: 10px;
+  background: rgba(5,5,8,.88); backdrop-filter: blur(6px);
+  transition: opacity .3s;
+}
+.overlay.hidden { opacity: 0; pointer-events: none; }
+
+.ov-badge {
+  font-size: 10px; letter-spacing: 3px; color: var(--c);
+  border: 1px solid rgba(99,179,237,.3); border-radius: 20px;
+  padding: 3px 12px; background: rgba(99,179,237,.08);
+}
+.ov-title {
+  font-size: clamp(22px, 5vw, 36px); font-weight: 900; letter-spacing: 3px;
+  background: linear-gradient(135deg, var(--c), var(--c2), var(--pink));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  filter: drop-shadow(0 0 16px rgba(99,179,237,.4));
+}
+.ov-score-wrap { display: flex; gap: 24px; margin: 6px 0; }
+.ov-score { text-align: center; }
+.ov-score .val {
+  font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 500; color: var(--c);
+  text-shadow: 0 0 16px rgba(99,179,237,.5);
+}
+.ov-score .lbl { font-size: 9px; color: var(--fg3); letter-spacing: 1px; margin-top: 2px; }
+
+.ov-hint {
+  font-family: 'JetBrains Mono', monospace; font-size: 11px;
+  color: var(--fg3); letter-spacing: 1px; margin-top: 4px;
+}
+.ov-hint span { color: var(--fg2); }
+
+.ov-btn {
+  margin-top: 8px; padding: 11px 32px; border: none; border-radius: 10px;
+  background: linear-gradient(135deg, var(--c), var(--c2));
+  color: #000; font-family: 'Orbitron', monospace; font-size: 12px; font-weight: 700;
+  letter-spacing: 2px; cursor: pointer; transition: all .2s;
+}
+.ov-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(99,179,237,.4); }
+.ov-btn:active { transform: none; }
+
+.ov-diff { display: flex; gap: 8px; margin-top: 4px; }
+.diff-btn {
+  padding: 6px 16px; border-radius: 8px; font-family: 'Orbitron', monospace;
+  font-size: 10px; letter-spacing: 1px; cursor: pointer; transition: all .2s;
+  border: 1px solid var(--fg3); background: transparent; color: var(--fg3);
+}
+.diff-btn.on  { border-color: var(--c); color: var(--c); background: rgba(99,179,237,.1); }
+.diff-btn:hover:not(.on) { border-color: var(--fg2); color: var(--fg2); }
+
+/* ── Pause overlay ── */
+.pause-icon { font-size: 40px; color: var(--c); opacity: .8; margin-bottom: 4px; }
+
+/* ── Bottom bar ── */
+.bottom-bar {
+  width: 560px; max-width: 100%;
+  display: flex; justify-content: space-between; align-items: center;
+  font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--fg3); letter-spacing: .5px;
+}
+.combo-wrap { display: flex; align-items: center; gap: 6px; min-height: 18px; }
+.combo-badge {
+  font-size: 10px; letter-spacing: 1px; padding: 2px 10px; border-radius: 20px;
+  background: rgba(246,224,94,.12); border: 1px solid rgba(246,224,94,.3); color: var(--gold);
+  animation: comboPop .2s ease; display: none;
+}
+.combo-badge.show { display: inline-block; }
+@keyframes comboPop { from{transform:scale(.7);opacity:0} to{transform:scale(1);opacity:1} }
+
+/* ── D-Pad (mobile) ── */
+.dpad {
+  display: none;
+  grid-template-columns: repeat(3, 48px);
+  grid-template-rows: repeat(3, 48px);
+  gap: 4px; margin-top: 8px;
+}
+.dp-btn {
+  border-radius: 8px; border: 1px solid rgba(99,179,237,.2);
+  background: rgba(99,179,237,.06); color: var(--c);
+  font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: all .1s; user-select: none;
+}
+.dp-btn:active { background: rgba(99,179,237,.18); transform: scale(.93); }
+.dp-center { background: transparent; border-color: transparent; pointer-events: none; }
+
+@media (max-width: 600px) {
+  .dpad { display: grid; }
+  .hdr, .bottom-bar { width: 100%; }
+  .cv-wrap canvas { width: 100% !important; height: auto !important; }
+}
+</style>
+</head>
+<body>
+<div class="game-wrap">
+
+  <!-- Header -->
+  <div class="hdr">
+    <div class="hdr-title">SNAKE</div>
+    <div class="hdr-sep"></div>
+    <div class="hdr-stats">
+      <div class="stat-item">
+        <div class="stat-val" id="scoreVal">0</div>
+        <div class="stat-lbl">Score</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-val" id="hiVal" style="color:var(--gold);text-shadow:0 0 12px rgba(246,224,94,.5)">0</div>
+        <div class="stat-lbl">Best</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Canvas -->
+  <div class="cv-wrap" id="cvWrap">
+    <canvas id="cv"></canvas>
+
+    <!-- Start overlay -->
+    <div class="overlay" id="ovStart">
+      <div class="ov-badge">READY TO PLAY</div>
+      <div class="ov-title">SNAKE</div>
+      <div class="ov-hint" style="margin-top:2px;font-size:12px;color:var(--fg2)">贪吃蛇 · 科技版</div>
+      <div class="ov-diff" id="diffBtns">
+        <button class="diff-btn" data-d="slow">SLOW</button>
+        <button class="diff-btn on" data-d="normal">NORMAL</button>
+        <button class="diff-btn" data-d="fast">FAST</button>
+      </div>
+      <button class="ov-btn" id="startBtn">▶ START</button>
+      <div class="ov-hint">方向键 / WASD 移动 &nbsp;·&nbsp; <span>Space</span> 暂停</div>
+    </div>
+
+    <!-- Pause overlay -->
+    <div class="overlay hidden" id="ovPause">
+      <div class="pause-icon">⏸</div>
+      <div class="ov-title" style="font-size:28px">PAUSED</div>
+      <div class="ov-hint">按 <span>Space</span> 继续</div>
+    </div>
+
+    <!-- Game Over overlay -->
+    <div class="overlay hidden" id="ovOver">
+      <div class="ov-badge" style="border-color:rgba(255,45,120,.3);color:var(--pink);background:rgba(255,45,120,.08)">GAME OVER</div>
+      <div class="ov-title" style="background:linear-gradient(135deg,var(--pink),var(--c2))">DEAD</div>
+      <div class="ov-score-wrap">
+        <div class="ov-score"><div class="val" id="ovScore">0</div><div class="lbl">Score</div></div>
+        <div class="ov-score"><div class="val" id="ovHi" style="color:var(--gold);text-shadow:0 0 16px rgba(246,224,94,.5)">0</div><div class="lbl">Best</div></div>
+        <div class="ov-score"><div class="val" id="ovLen" style="color:var(--green);text-shadow:0 0 16px rgba(104,211,145,.5)">0</div><div class="lbl">Length</div></div>
+      </div>
+      <button class="ov-btn" id="restartBtn" style="background:linear-gradient(135deg,var(--pink),var(--c2))">↺ RETRY</button>
+      <div class="ov-hint">或按 <span>Enter</span> 重新开始</div>
+    </div>
+  </div>
+
+  <!-- Bottom bar -->
+  <div class="bottom-bar">
+    <div class="combo-wrap">
+      <span id="comboBadge" class="combo-badge">🔥 COMBO ×<span id="comboN">0</span></span>
+    </div>
+    <div id="diffLabel" style="color:var(--fg3);letter-spacing:1px"></div>
+    <div id="speedLabel" style="color:var(--fg3)"></div>
+  </div>
+
+  <!-- D-Pad -->
+  <div class="dpad">
+    <div></div>
+    <button class="dp-btn" data-dir="up">↑</button>
+    <div></div>
+    <button class="dp-btn" data-dir="left">←</button>
+    <div class="dp-btn dp-center"></div>
+    <button class="dp-btn" data-dir="right">→</button>
+    <div></div>
+    <button class="dp-btn" data-dir="down">↓</button>
+    <div></div>
+  </div>
+
+</div>
+<script>
+// ═══════════════════════════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════════════════════════
+const CELL  = 20;
+const COLS  = 28;
+const ROWS  = 28;
+const W     = COLS * CELL;   // 560
+const H     = ROWS * CELL;   // 560
+
+const SPEEDS = { slow: 200, normal: 130, fast: 80 };
+const GOLDEN_SCORE_INTERVAL = 50;  // spawn golden food every N points
+const GOLDEN_TTL  = 5000;          // golden food lifetime (ms)
+const COMBO_BOOST = 0.85;          // speed multiplier per combo level (< 1 = faster)
+const PARTICLE_N  = 10;
+
+// ═══════════════════════════════════════════════════════════════
+// CANVAS SETUP  (HiDPI aware)
+// ═══════════════════════════════════════════════════════════════
+const canvas = document.getElementById('cv');
+const ctx    = canvas.getContext('2d');
+const dpr    = window.devicePixelRatio || 1;
+
+canvas.width  = W * dpr;
+canvas.height = H * dpr;
+canvas.style.width  = W + 'px';
+canvas.style.height = H + 'px';
+ctx.scale(dpr, dpr);
+
+// ═══════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════
+let snake, dir, nextDir, dirQueue;
+let food, goldenFood;
+let particles;
+let score, hiScore, combo;
+let gameState;   // 'start' | 'playing' | 'paused' | 'over'
+let difficulty, tickInterval;
+let tickAccum, lastTime;
+let nextGoldenAt;
+let rafId;
+
+hiScore = parseInt(localStorage.getItem('snake-hi') || '0');
+document.getElementById('hiVal').textContent = hiScore;
+document.getElementById('ovHi').textContent  = hiScore;
+
+// ═══════════════════════════════════════════════════════════════
+// AUDIO  (Web Audio API – no files needed)
+// ═══════════════════════════════════════════════════════════════
+let ac;
+function ensureAudio() {
+  if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+  if (ac.state === 'suspended') ac.resume();
+}
+
+function playTone(freq, freq2, dur, type = 'square', vol = 0.08) {
+  try {
+    ensureAudio();
+    const osc  = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ac.currentTime);
+    if (freq2) osc.frequency.exponentialRampToValueAtTime(freq2, ac.currentTime + dur);
+    gain.gain.setValueAtTime(vol, ac.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.start(); osc.stop(ac.currentTime + dur);
+  } catch(e) {}
+}
+
+const playEat    = () => playTone(440, 880, 0.08, 'square', 0.06);
+const playGolden = () => playTone(660, 1320, 0.15, 'sine', 0.1);
+const playDie    = () => { playTone(200, 60, 0.4, 'sawtooth', 0.12); };
+const playCombo  = (n) => playTone(300 + n * 80, 600 + n * 80, 0.1, 'sine', 0.07);
+// ═══════════════════════════════════════════════════════════════
+// GAME LOGIC
+// ═══════════════════════════════════════════════════════════════
+function init() {
+  const mx = Math.floor(COLS / 2), my = Math.floor(ROWS / 2);
+  snake     = [{ x: mx, y: my }, { x: mx - 1, y: my }, { x: mx - 2, y: my }];
+  dir       = { x: 1, y: 0 };
+  nextDir   = { x: 1, y: 0 };
+  dirQueue  = [];
+  score     = 0;
+  combo     = 0;
+  particles = [];
+  goldenFood = null;
+  nextGoldenAt = GOLDEN_SCORE_INTERVAL;
+  tickAccum = 0;
+  spawnFood();
+  updateScoreUI();
+}
+
+function setDifficulty(d) {
+  difficulty   = d;
+  tickInterval = SPEEDS[d];
+  document.querySelectorAll('.diff-btn').forEach(b => b.classList.toggle('on', b.dataset.d === d));
+  document.getElementById('diffLabel').textContent = d.toUpperCase();
+}
+
+function spawnFood() {
+  let pos;
+  do {
+    pos = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
+  } while (snake.some(s => s.x === pos.x && s.y === pos.y) ||
+           (goldenFood && goldenFood.x === pos.x && goldenFood.y === pos.y));
+  food = pos;
+}
+
+function spawnGolden() {
+  let pos;
+  do {
+    pos = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
+  } while (snake.some(s => s.x === pos.x && s.y === pos.y) || (food.x === pos.x && food.y === pos.y));
+  goldenFood = { ...pos, expires: performance.now() + GOLDEN_TTL };
+}
+
+function update(now) {
+  // Consume one direction from queue
+  if (dirQueue.length) {
+    const nd = dirQueue.shift();
+    // Prevent reversing
+    if (!(nd.x === -dir.x && nd.y === -dir.y)) dir = nd;
+  }
+
+  const head = snake[0];
+  const nx = head.x + dir.x;
+  const ny = head.y + dir.y;
+
+  // Wall collision
+  if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) { triggerDeath(); return; }
+
+  // Self collision (exclude tail – it will move)
+  if (snake.slice(0, -1).some(s => s.x === nx && s.y === ny)) { triggerDeath(); return; }
+
+  const newHead = { x: nx, y: ny };
+  snake.unshift(newHead);
+
+  // Check golden food expiry
+  if (goldenFood && now > goldenFood.expires) goldenFood = null;
+
+  // Eat golden food?
+  if (goldenFood && nx === goldenFood.x && ny === goldenFood.y) {
+    goldenFood = null;
+    score += 30;
+    combo++;
+    spawnParticles(nx * CELL + CELL / 2, ny * CELL + CELL / 2, '#f6e05e', 16);
+    playGolden();
+    updateCombo();
+    updateScoreUI();
+    // don't remove tail (grow)
+  }
+  // Eat normal food?
+  else if (nx === food.x && ny === food.y) {
+    score += 10;
+    combo++;
+    spawnParticles(nx * CELL + CELL / 2, ny * CELL + CELL / 2, '#fc8181', PARTICLE_N);
+    playEat();
+    updateCombo();
+    updateScoreUI();
+    spawnFood();
+    // Check spawn golden
+    if (score >= nextGoldenAt && !goldenFood) {
+      spawnGolden();
+      nextGoldenAt += GOLDEN_SCORE_INTERVAL;
+    }
+    // don't remove tail (grow)
+  } else {
+    snake.pop(); // normal move: remove tail
+    if (combo > 0) {
+      combo = 0;
+      document.getElementById('comboBadge').classList.remove('show');
+    }
+  }
+
+  // Combo speed boost
+  const boost = combo >= 3 ? Math.pow(COMBO_BOOST, Math.min(combo - 2, 5)) : 1;
+  const effectiveInterval = tickInterval * boost;
+  document.getElementById('speedLabel').textContent =
+    combo >= 3 ? `BOOST ×${(1 / boost).toFixed(1)}` : '';
+  tickInterval = SPEEDS[difficulty] * boost;
+}
+
+function triggerDeath() {
+  playDie();
+  spawnParticles(snake[0].x * CELL + CELL / 2, snake[0].y * CELL + CELL / 2, '#ff2d78', 20);
+  if (score > hiScore) {
+    hiScore = score;
+    localStorage.setItem('snake-hi', hiScore);
+  }
+  gameState = 'over';
+  setTimeout(showOverlay, 400);
+}
+
+function updateCombo() {
+  if (combo >= 3) {
+    const badge = document.getElementById('comboBadge');
+    document.getElementById('comboN').textContent = combo;
+    badge.classList.remove('show');
+    void badge.offsetWidth; // reflow to re-trigger animation
+    badge.classList.add('show');
+    if (combo >= 3) playCombo(combo);
+  }
+}
+
+function updateScoreUI() {
+  document.getElementById('scoreVal').textContent = score;
+  document.getElementById('hiVal').textContent    = Math.max(score, hiScore);
+}
+// ═══════════════════════════════════════════════════════════════
+// PARTICLES
+// ═══════════════════════════════════════════════════════════════
+function spawnParticles(cx, cy, color, n) {
+  for (let i = 0; i < n; i++) {
+    const angle = (Math.PI * 2 / n) * i + Math.random() * 0.5;
+    const speed = 1.5 + Math.random() * 3;
+    particles.push({
+      x: cx, y: cy,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 1,
+      decay: 0.03 + Math.random() * 0.04,
+      size: 2 + Math.random() * 3,
+      color,
+    });
+  }
+}
+
+function updateParticles() {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx; p.y += p.vy;
+    p.vy += 0.1;   // gravity
+    p.vx *= 0.96;
+    p.life -= p.decay;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RENDERER
+// ═══════════════════════════════════════════════════════════════
+function draw(now) {
+  ctx.clearRect(0, 0, W, H);
+
+  drawGrid();
+  if (goldenFood) drawGoldenFood(now);
+  if (food)                  drawFood();
+  if (snake && snake.length) drawSnake();
+  drawParticles();
+}
+
+function drawGrid() {
+  ctx.strokeStyle = 'rgba(99,179,237,0.04)';
+  ctx.lineWidth = 0.5;
+  for (let x = 0; x <= COLS; x++) {
+    ctx.beginPath(); ctx.moveTo(x * CELL, 0); ctx.lineTo(x * CELL, H); ctx.stroke();
+  }
+  for (let y = 0; y <= ROWS; y++) {
+    ctx.beginPath(); ctx.moveTo(0, y * CELL); ctx.lineTo(W, y * CELL); ctx.stroke();
+  }
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+}
+
+function drawSnake() {
+  const len = snake.length;
+  for (let i = len - 1; i >= 0; i--) {
+    const s = snake[i];
+    const t = i / len;                      // 0=head, 1=tail
+    const pad = 2 + t * 1;
+    const x = s.x * CELL + pad;
+    const y = s.y * CELL + pad;
+    const sz = CELL - pad * 2;
+    const r = i === 0 ? 7 : (i === len - 1 ? 8 : 5);
+
+    // Color: head bright cyan → tail dim blue-purple
+    const alpha = 1 - t * 0.55;
+    if (i === 0) {
+      // Head: gradient fill
+      const grd = ctx.createLinearGradient(x, y, x + sz, y + sz);
+      grd.addColorStop(0, '#63b3ed');
+      grd.addColorStop(1, '#9f7aea');
+      ctx.shadowColor = '#63b3ed';
+      ctx.shadowBlur  = 12;
+      ctx.fillStyle   = grd;
+    } else {
+      ctx.shadowBlur  = 0;
+      const b = Math.floor(113 - t * 45);
+      const g = Math.floor(179 - t * 80);
+      ctx.fillStyle = `rgba(99,${g},${b},${alpha})`;
+    }
+
+    roundRect(x, y, sz, sz, r);
+    ctx.fill();
+
+    // Eyes on head
+    if (i === 0) {
+      ctx.shadowBlur = 0;
+      ctx.fillStyle  = '#000';
+      const ex = dir.x === 0 ? [x + sz * 0.3, x + sz * 0.7] : (dir.x > 0 ? [x + sz * 0.65, x + sz * 0.65] : [x + sz * 0.35, x + sz * 0.35]);
+      const ey = dir.y === 0 ? [y + sz * 0.3, y + sz * 0.7] : (dir.y > 0 ? [y + sz * 0.65, y + sz * 0.65] : [y + sz * 0.35, y + sz * 0.35]);
+      const eyOff = dir.x === 0 ? [[ex[0], ey[0]], [ex[1], ey[1]]] : [[ex[0], y + sz * 0.3], [ex[1], y + sz * 0.7]];
+      for (const [eix, eiy] of eyOff) {
+        ctx.beginPath(); ctx.arc(eix, eiy, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(eix + 0.8, eiy - 0.8, 0.9, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#000';
+      }
+    }
+  }
+  ctx.shadowBlur = 0;
+}
+
+function drawFood() {
+  const fx = food.x * CELL + CELL / 2;
+  const fy = food.y * CELL + CELL / 2;
+  // Pulsing glow using time
+  const pulse = 0.7 + 0.3 * Math.sin(performance.now() * 0.004);
+  ctx.shadowColor = '#fc8181';
+  ctx.shadowBlur  = 14 * pulse;
+  ctx.fillStyle   = '#fc8181';
+  ctx.beginPath(); ctx.arc(fx, fy, CELL * 0.35, 0, Math.PI * 2); ctx.fill();
+  // Shine
+  ctx.shadowBlur  = 0;
+  ctx.fillStyle   = 'rgba(255,255,255,0.35)';
+  ctx.beginPath(); ctx.arc(fx - 2, fy - 2, 3, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawGoldenFood(now) {
+  if (!goldenFood) return;
+  const gx = goldenFood.x * CELL + CELL / 2;
+  const gy = goldenFood.y * CELL + CELL / 2;
+  const remaining = (goldenFood.expires - now) / GOLDEN_TTL;
+  const angle = now * 0.003;
+  const pulse = 0.7 + 0.3 * Math.sin(now * 0.006);
+
+  // Fade when about to expire
+  ctx.globalAlpha = remaining < 0.3 ? remaining / 0.3 : 1;
+  ctx.shadowColor = '#f6e05e';
+  ctx.shadowBlur  = 18 * pulse;
+
+  // Rotating rays
+  ctx.save(); ctx.translate(gx, gy); ctx.rotate(angle);
+  ctx.fillStyle = 'rgba(246,224,94,0.25)';
+  for (let i = 0; i < 8; i++) {
+    ctx.rotate(Math.PI / 4);
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(-2, CELL * 0.55); ctx.lineTo(2, CELL * 0.55);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+
+  ctx.fillStyle = '#f6e05e';
+  ctx.beginPath(); ctx.arc(gx, gy, CELL * 0.38, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur  = 0; ctx.globalAlpha = 1;
+
+  // Timer ring
+  ctx.strokeStyle = `rgba(246,224,94,${0.4 * remaining})`;
+  ctx.lineWidth   = 2;
+  ctx.beginPath(); ctx.arc(gx, gy, CELL * 0.48, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * remaining);
+  ctx.stroke();
+}
+
+function drawParticles() {
+  for (const p of particles) {
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle   = p.color;
+    ctx.shadowColor = p.color; ctx.shadowBlur = 6;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+}
+// ═══════════════════════════════════════════════════════════════
+// OVERLAYS
+// ═══════════════════════════════════════════════════════════════
+function showOverlay(id) {
+  ['ovStart','ovPause','ovOver'].forEach(n => {
+    document.getElementById(n).classList.toggle('hidden', n !== id);
+  });
+  if (id === 'ovOver') {
+    document.getElementById('ovScore').textContent = score;
+    document.getElementById('ovHi').textContent    = Math.max(score, hiScore);
+    document.getElementById('ovLen').textContent   = snake.length;
+  }
+}
+
+function showOverlayNone() {
+  ['ovStart','ovPause','ovOver'].forEach(n => document.getElementById(n).classList.add('hidden'));
+}
+
+// ═══════════════════════════════════════════════════════════════
+// GAME LOOP
+// ═══════════════════════════════════════════════════════════════
+function loop(now) {
+  rafId = requestAnimationFrame(loop);
+
+  if (gameState !== 'playing') {
+    draw(now);            // keep rendering particles even on pause/over
+    updateParticles();
+    return;
+  }
+
+  const dt = now - (lastTime || now);
+  lastTime  = now;
+  tickAccum += dt;
+
+  while (tickAccum >= tickInterval) {
+    tickAccum -= tickInterval;
+    update(now);
+    if (gameState !== 'playing') break;
+  }
+
+  updateParticles();
+  draw(now);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INPUT
+// ═══════════════════════════════════════════════════════════════
+const KEY_MAP = {
+  ArrowUp:    { x: 0, y: -1 }, w: { x: 0, y: -1 }, W: { x: 0, y: -1 },
+  ArrowDown:  { x: 0, y:  1 }, s: { x: 0, y:  1 }, S: { x: 0, y:  1 },
+  ArrowLeft:  { x: -1, y: 0 }, a: { x: -1, y: 0 }, A: { x: -1, y: 0 },
+  ArrowRight: { x: 1,  y: 0 }, d: { x: 1,  y: 0 }, D: { x: 1,  y: 0 },
+};
+
+function queueDir(d) {
+  // Ignore if same or opposite to current direction
+  const cur = dirQueue.length ? dirQueue[dirQueue.length - 1] : dir;
+  if (d.x === cur.x && d.y === cur.y) return;
+  if (d.x === -cur.x && d.y === -cur.y) return;
+  if (dirQueue.length < 2) dirQueue.push(d);
+}
+
+document.addEventListener('keydown', e => {
+  ensureAudio();
+  const d = KEY_MAP[e.key];
+  if (d) {
+    e.preventDefault();
+    if (gameState === 'start' || gameState === 'over') startGame();
+    else if (gameState === 'playing') queueDir(d);
+    else if (gameState === 'paused') resumeGame();
+    return;
+  }
+  if (e.key === ' ') {
+    e.preventDefault();
+    if (gameState === 'playing') pauseGame();
+    else if (gameState === 'paused') resumeGame();
+  }
+  if (e.key === 'Enter') {
+    if (gameState === 'over') startGame();
+  }
+});
+
+// D-Pad
+document.querySelectorAll('[data-dir]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    ensureAudio();
+    const map = { up:{x:0,y:-1}, down:{x:0,y:1}, left:{x:-1,y:0}, right:{x:1,y:0} };
+    const d = map[btn.dataset.dir];
+    if (gameState === 'start' || gameState === 'over') startGame();
+    if (gameState === 'playing') queueDir(d);
+  });
+});
+
+// Touch swipe
+let touchStart = null;
+canvas.addEventListener('touchstart', e => { touchStart = e.touches[0]; e.preventDefault(); }, { passive: false });
+canvas.addEventListener('touchend',   e => {
+  if (!touchStart) return;
+  const dx = e.changedTouches[0].clientX - touchStart.clientX;
+  const dy = e.changedTouches[0].clientY - touchStart.clientY;
+  if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+  const map = [[1,0],[-1,0],[0,1],[0,-1]];
+  const d = Math.abs(dx) > Math.abs(dy)
+    ? (dx > 0 ? {x:1,y:0} : {x:-1,y:0})
+    : (dy > 0 ? {x:0,y:1} : {x:0,y:-1});
+  ensureAudio();
+  if (gameState === 'start' || gameState === 'over') startGame();
+  if (gameState === 'playing') queueDir(d);
+  touchStart = null;
+  e.preventDefault();
+}, { passive: false });
+
+// ═══════════════════════════════════════════════════════════════
+// FLOW CONTROL
+// ═══════════════════════════════════════════════════════════════
+function startGame() {
+  setDifficulty(difficulty || 'normal');
+  init();
+  gameState = 'playing';
+  lastTime  = performance.now();
+  showOverlayNone();
+  document.getElementById('comboBadge').classList.remove('show');
+  document.getElementById('speedLabel').textContent = '';
+}
+
+function pauseGame() {
+  gameState = 'paused';
+  showOverlay('ovPause');
+}
+
+function resumeGame() {
+  gameState = 'playing';
+  lastTime  = performance.now();
+  showOverlayNone();
+}
+
+// Difficulty buttons
+document.querySelectorAll('.diff-btn').forEach(btn => {
+  btn.addEventListener('click', () => setDifficulty(btn.dataset.d));
+});
+
+document.getElementById('startBtn').addEventListener('click', () => { ensureAudio(); startGame(); });
+document.getElementById('restartBtn').addEventListener('click', () => { ensureAudio(); startGame(); });
+
+// ═══════════════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════════════
+gameState  = 'start';
+particles  = [];
+init();               // 初始化蛇/食物，避免 draw() 访问 undefined
+gameState  = 'start'; // init() 不改 gameState，显式重置
+setDifficulty('normal');
+showOverlay('ovStart');
+rafId = requestAnimationFrame(loop);
+</script>
+</body>
+</html>

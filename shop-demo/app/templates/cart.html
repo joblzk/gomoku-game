@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}购物车 - Shop Demo{% endblock %}
+{% block content %}
+<h1>购物车</h1>
+<div id="cart-content"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+  async function loadCart() {
+    if (!localStorage.getItem("token")) { location.href = "/login"; return; }
+    const res = await apiFetch("/api/cart");
+    if (!res || !res.ok) return;
+    const cart = await res.json();
+    renderCart(cart);
+  }
+
+  function renderCart(cart) {
+    const el = document.getElementById("cart-content");
+    if (!cart.items.length) { el.innerHTML = "<p class='empty'>购物车是空的</p>"; return; }
+    let total = 0;
+    const rows = cart.items.map(item => {
+      const subtotal = (parseFloat(item.product.price) * item.quantity).toFixed(2);
+      total += parseFloat(subtotal);
+      return `
+        <tr>
+          <td><a href="/products/${item.product.id}">${item.product.name}</a></td>
+          <td>¥${item.product.price}</td>
+          <td>
+            <input type="number" value="${item.quantity}" min="1" style="width:60px"
+              onchange="updateItem(${item.id}, this.value)">
+          </td>
+          <td>¥${subtotal}</td>
+          <td><button onclick="removeItem(${item.id})">删除</button></td>
+        </tr>
+      `;
+    }).join("");
+    el.innerHTML = `
+      <table class="cart-table">
+        <thead><tr><th>商品</th><th>单价</th><th>数量</th><th>小计</th><th>操作</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div class="cart-footer">
+        <strong>合计：¥${total.toFixed(2)}</strong>
+        <button class="btn-primary" onclick="checkout()">结算下单</button>
+      </div>
+    `;
+  }
+
+  async function updateItem(itemId, qty) {
+    const res = await apiFetch(`/api/cart/items/${itemId}`, {
+      method: "PUT",
+      body: JSON.stringify({ quantity: parseInt(qty) }),
+    });
+    if (res && res.ok) { const cart = await res.json(); renderCart(cart); }
+  }
+
+  async function removeItem(itemId) {
+    const res = await apiFetch(`/api/cart/items/${itemId}`, { method: "DELETE" });
+    if (res && res.ok) { const cart = await res.json(); renderCart(cart); }
+  }
+
+  async function checkout() {
+    const res = await apiFetch("/api/orders", { method: "POST" });
+    if (res && res.ok) { alert("下单成功！"); location.href = "/orders"; }
+    else { const d = await res.json(); alert(d.detail || "下单失败"); }
+  }
+
+  loadCart();
+</script>
+{% endblock %}

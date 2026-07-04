@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}首页 - Shop Demo{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>全部商品</h1>
+  <div class="filter-bar">
+    <input id="category-input" type="text" placeholder="分类筛选..." />
+    <button onclick="loadProducts()">搜索</button>
+  </div>
+</div>
+<div id="product-grid" class="product-grid"></div>
+<div class="pagination">
+  <button id="btn-prev" onclick="prevPage()" disabled>上一页</button>
+  <span id="page-info"></span>
+  <button id="btn-next" onclick="nextPage()">下一页</button>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  let skip = 0;
+  const limit = 12;
+  let total = 0;
+
+  async function loadProducts() {
+    skip = 0;
+    await fetchProducts();
+  }
+
+  async function fetchProducts() {
+    const category = document.getElementById("category-input").value.trim();
+    let url = `/api/products?skip=${skip}&limit=${limit}`;
+    if (category) url += `&category=${encodeURIComponent(category)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    total = data.total;
+    renderProducts(data.items);
+    updatePagination();
+  }
+
+  function renderProducts(items) {
+    const grid = document.getElementById("product-grid");
+    if (!items.length) { grid.innerHTML = "<p class='empty'>暂无商品</p>"; return; }
+    grid.innerHTML = items.map(p => `
+      <div class="product-card">
+        <a href="/products/${p.id}">
+          <img src="${p.image_url || '/static/css/placeholder.png'}" alt="${p.name}" onerror="this.src=''">
+          <div class="card-body">
+            <h3>${p.name}</h3>
+            <p class="category">${p.category}</p>
+            <p class="price">¥${p.price}</p>
+          </div>
+        </a>
+        <button onclick="addToCart(${p.id})">加入购物车</button>
+      </div>
+    `).join("");
+  }
+
+  function updatePagination() {
+    document.getElementById("page-info").textContent = `共 ${total} 件`;
+    document.getElementById("btn-prev").disabled = skip === 0;
+    document.getElementById("btn-next").disabled = skip + limit >= total;
+  }
+
+  async function addToCart(productId) {
+    if (!localStorage.getItem("token")) { location.href = "/login"; return; }
+    const res = await apiFetch("/api/cart/items", {
+      method: "POST",
+      body: JSON.stringify({ product_id: productId, quantity: 1 }),
+    });
+    if (res && res.ok) alert("已加入购物车");
+  }
+
+  function prevPage() { skip = Math.max(0, skip - limit); fetchProducts(); }
+  function nextPage() { skip += limit; fetchProducts(); }
+
+  fetchProducts();
+</script>
+{% endblock %}

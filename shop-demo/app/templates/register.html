@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}注册 - Shop Demo{% endblock %}
+{% block content %}
+<div class="auth-form">
+  <h1>注册</h1>
+  <form id="register-form" onsubmit="doRegister(event)">
+    <label>邮箱</label>
+    <input type="email" id="email" required>
+    <label>用户名</label>
+    <input type="text" id="username" required>
+    <label>密码</label>
+    <input type="password" id="password" required>
+    <p id="error-msg" class="error"></p>
+    <button type="submit" class="btn-primary">注册</button>
+  </form>
+  <p>已有账号？<a href="/login">登录</a></p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  async function doRegister(e) {
+    e.preventDefault();
+    const res = await fetch("/api/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: document.getElementById("email").value,
+        username: document.getElementById("username").value,
+        password: document.getElementById("password").value,
+      }),
+    });
+    if (res.ok) {
+      alert("注册成功，请登录");
+      location.href = "/login";
+    } else {
+      const d = await res.json();
+      document.getElementById("error-msg").textContent = d.detail || "注册失败";
+    }
+  }
+</script>
+{% endblock %}
